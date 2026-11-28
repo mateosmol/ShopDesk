@@ -184,6 +184,8 @@ class CashierPage(ctk.CTkFrame):
         try:
             sale_id = self.sales_service.checkout(self.cart.copy(), discount_percent)
             self.cart.clear()
+            self.discount_entry.delete(0, "end")
+            self.discount_entry.insert(0, "0")
             self.refresh_products()
             self.refresh_cart()
             messagebox.showinfo("Продаж оформлено", f"Чек №{sale_id} успішно створено.\nДо сплати: {final_total:.2f} ₴.")

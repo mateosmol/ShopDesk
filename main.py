@@ -9,7 +9,7 @@ from interface.cashier_page import CashierPage
 from interface.sales_page import SalesPage
 from interface.analytics_page import AnalyticsPage
 from utils.settings import load_settings, save_settings
-from utils.icon_loader import load_icon
+from utils.icon_loader import load_icon, load_brand_icon
 
 
 ctk.set_appearance_mode("light")
@@ -61,6 +61,10 @@ class ShopDeskApp(ctk.CTk):
         self.product_service = ProductService(self.database, threshold)
         self.sales_service = SalesService(self.database, threshold)
         self.nav_buttons = {}
+        try:
+            self.brand_icon = load_brand_icon((39, 39))
+        except Exception:
+            self.brand_icon = None
         self.nav_icons = {}
         for key, icon_name, _label in self.NAV_ITEMS:
             try:
@@ -84,9 +88,8 @@ class ShopDeskApp(ctk.CTk):
         brand = ctk.CTkFrame(sidebar, fg_color="transparent")
         brand.pack(fill="x", padx=22, pady=(27, 35))
         ctk.CTkLabel(
-            brand, text="S", width=39, height=39, corner_radius=12,
-            fg_color=self.COLORS["accent"], text_color="#FFFFFF",
-            font=ctk.CTkFont(size=22, weight="bold")
+            brand, text="", image=self.brand_icon, width=39, height=39,
+            corner_radius=12, fg_color="transparent"
         ).pack(side="left")
         brand_text = ctk.CTkFrame(brand, fg_color="transparent")
         brand_text.pack(side="left", padx=11)

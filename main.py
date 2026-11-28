@@ -198,7 +198,7 @@ class ShopDeskApp(ctk.CTk):
             ).grid(row=0, column=0, sticky="nsew")
         elif page_key == "sales":
             SalesPage(
-                self.page_container, self.sales_service, self.COLORS
+                self.page_container, self.sales_service, self.COLORS, self.settings
             ).grid(row=0, column=0, sticky="nsew")
         elif page_key == "analytics":
             AnalyticsPage(
@@ -238,7 +238,7 @@ class ShopDeskApp(ctk.CTk):
         welcome = ctk.CTkFrame(page, fg_color="transparent")
         welcome.grid(row=0, column=0, columnspan=3, sticky="ew", pady=(0, 20))
         ctk.CTkLabel(
-            welcome, text="Вітаємо у ShopDesk!",
+            welcome, text=f'Вітаємо у {self.settings["store_name"]}!',
             text_color=self.COLORS["text"], font=ctk.CTkFont(size=21, weight="bold")
         ).pack(anchor="w")
         ctk.CTkLabel(

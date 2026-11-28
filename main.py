@@ -1,4 +1,5 @@
 import customtkinter as ctk
+from tkinter import messagebox
 
 from database.database import Database
 from services.product_service import ProductService
@@ -7,6 +8,8 @@ from interface.products_page import ProductsPage
 from interface.cashier_page import CashierPage
 from interface.sales_page import SalesPage
 from interface.analytics_page import AnalyticsPage
+from utils.settings import load_settings, save_settings
+from utils.icon_loader import load_icon, load_brand_icon
 
 
 ctk.set_appearance_mode("light")
@@ -38,24 +41,36 @@ class ShopDeskApp(ctk.CTk):
     }
 
     NAV_ITEMS = [
-        ("dashboard", "▦", "Головна"),
-        ("cashier", "🛒", "Каса"),
-        ("products", "▤", "Товари"),
-        ("sales", "▧", "Продажі"),
-        ("analytics", "▥", "Аналітика"),
+        ("dashboard", "home", "Головна"),
+        ("cashier", "cashier", "Каса"),
+        ("products", "products", "Товари"),
+        ("sales", "sales", "Продажі"),
+        ("analytics", "analytics", "Аналітика"),
     ]
 
     def __init__(self):
         super().__init__()
-        self.title("ShopDesk — система керування магазином")
+        self.settings = load_settings()
+        self.title(f'{self.settings["store_name"]} — ShopDesk')
         self.geometry("1280x800")
         self.minsize(980, 650)
         self.configure(fg_color=self.COLORS["background"])
 
         self.database = Database()
-        self.product_service = ProductService(self.database)
-        self.sales_service = SalesService(self.database)
+        threshold = self.settings["low_stock_threshold"]
+        self.product_service = ProductService(self.database, threshold)
+        self.sales_service = SalesService(self.database, threshold)
         self.nav_buttons = {}
+        try:
+            self.brand_icon = load_brand_icon((39, 39))
+        except Exception:
+            self.brand_icon = None
+        self.nav_icons = {}
+        for key, icon_name, _label in self.NAV_ITEMS:
+            try:
+                self.nav_icons[key] = load_icon(icon_name, (22, 22))
+            except Exception:
+                self.nav_icons[key] = None
 
         self.grid_columnconfigure(1, weight=1)
         self.grid_rowconfigure(0, weight=1)
@@ -73,9 +88,8 @@ class ShopDeskApp(ctk.CTk):
         brand = ctk.CTkFrame(sidebar, fg_color="transparent")
         brand.pack(fill="x", padx=22, pady=(27, 35))
         ctk.CTkLabel(
-            brand, text="S", width=39, height=39, corner_radius=12,
-            fg_color=self.COLORS["accent"], text_color="#FFFFFF",
-            font=ctk.CTkFont(size=22, weight="bold")
+            brand, text="", image=self.brand_icon, width=39, height=39,
+            corner_radius=12, fg_color="transparent"
         ).pack(side="left")
         brand_text = ctk.CTkFrame(brand, fg_color="transparent")
         brand_text.pack(side="left", padx=11)
@@ -92,9 +106,10 @@ class ShopDeskApp(ctk.CTk):
             sidebar, text="МЕНЮ", text_color="#8393AA",
             font=ctk.CTkFont(size=10, weight="bold")
         ).pack(anchor="w", padx=25, pady=(0, 10))
-        for page_key, symbol, label in self.NAV_ITEMS:
+        for page_key, icon_name, label in self.NAV_ITEMS:
             button = ctk.CTkButton(
-                sidebar, text=f"  {symbol}     {label}", anchor="w", height=45,
+                sidebar, text=f"  {label}", image=self.nav_icons[page_key],
+                compound="left", anchor="w", height=45,
                 corner_radius=10, fg_color="transparent",
                 hover_color=self.COLORS["sidebar_hover"], text_color="#DCE5F1",
                 font=ctk.CTkFont(size=14),
@@ -106,12 +121,17 @@ class ShopDeskApp(ctk.CTk):
         bottom = ctk.CTkFrame(sidebar, fg_color="transparent")
         bottom.pack(side="bottom", fill="x", padx=17, pady=20)
         ctk.CTkFrame(bottom, height=1, fg_color="#34445B").pack(fill="x", pady=(0, 15))
+        ctk.CTkButton(
+            bottom, text="⚙  Налаштування", anchor="w", height=36,
+            fg_color="transparent", hover_color=self.COLORS["sidebar_hover"],
+            text_color="#DCE5F1", command=self.open_settings
+        ).pack(fill="x", pady=(0, 12))
         ctk.CTkLabel(
             bottom, text="ShopDesk", text_color="#FFFFFF",
             font=ctk.CTkFont(size=13, weight="bold")
         ).pack(anchor="w", padx=5)
         ctk.CTkLabel(
-            bottom, text="Навчальний проєкт · Версія 2.0",
+            bottom, text="Навчальний проєкт · Версія 5.0",
             text_color="#91A0B5", font=ctk.CTkFont(size=10)
         ).pack(anchor="w", padx=5, pady=(3, 0))
 
@@ -181,7 +201,7 @@ class ShopDeskApp(ctk.CTk):
             ).grid(row=0, column=0, sticky="nsew")
         elif page_key == "sales":
             SalesPage(
-                self.page_container, self.sales_service, self.COLORS
+                self.page_container, self.sales_service, self.COLORS, self.settings
             ).grid(row=0, column=0, sticky="nsew")
         elif page_key == "analytics":
             AnalyticsPage(
@@ -221,7 +241,7 @@ class ShopDeskApp(ctk.CTk):
         welcome = ctk.CTkFrame(page, fg_color="transparent")
         welcome.grid(row=0, column=0, columnspan=3, sticky="ew", pady=(0, 20))
         ctk.CTkLabel(
-            welcome, text="Вітаємо у ShopDesk!",
+            welcome, text=f'Вітаємо у {self.settings["store_name"]}!',
             text_color=self.COLORS["text"], font=ctk.CTkFont(size=21, weight="bold")
         ).pack(anchor="w")
         ctk.CTkLabel(
@@ -274,7 +294,7 @@ class ShopDeskApp(ctk.CTk):
             text_color=self.COLORS["text"], font=ctk.CTkFont(size=15, weight="bold")
         ).pack(anchor="w", padx=19, pady=(18, 8))
         ctk.CTkLabel(
-            quick, text=f'Товарів із залишком менше 5: {stats["low_stock_count"]}',
+            quick, text=f'Товарів із залишком менше {self.settings["low_stock_threshold"]}: {stats["low_stock_count"]}',
             text_color="#A56B0B" if stats["low_stock_count"] else self.COLORS["muted"]
         ).pack(anchor="w", padx=19, pady=(0, 10))
         ctk.CTkButton(
@@ -288,6 +308,41 @@ class ShopDeskApp(ctk.CTk):
             command=lambda: self.show_page("products")
         ).pack(fill="x", padx=19, pady=(5, 15))
 
+
+    def open_settings(self):
+        dialog = ctk.CTkToplevel(self)
+        dialog.title("Налаштування ShopDesk")
+        dialog.geometry("460x390")
+        dialog.resizable(False, False)
+        dialog.transient(self)
+        dialog.grab_set()
+        ctk.CTkLabel(dialog, text="Налаштування магазину",
+                     font=ctk.CTkFont(size=21, weight="bold")).pack(anchor="w", padx=24, pady=(22, 16))
+        fields = [("Назва магазину", "store_name"),
+                  ("Поріг низького залишку", "low_stock_threshold"),
+                  ("Текст унизу чека", "receipt_footer")]
+        entries = {}
+        for label, key in fields:
+            ctk.CTkLabel(dialog, text=label).pack(anchor="w", padx=24, pady=(8, 3))
+            entry = ctk.CTkEntry(dialog, height=38)
+            entry.pack(fill="x", padx=24)
+            entry.insert(0, str(self.settings.get(key, "")))
+            entries[key] = entry
+        def save():
+            values = {key: entry.get() for key, entry in entries.items()}
+            try:
+                self.settings = save_settings(values)
+            except (ValueError, OSError) as error:
+                messagebox.showerror("Помилка налаштувань", str(error), parent=dialog)
+                return
+            threshold = self.settings["low_stock_threshold"]
+            self.product_service.low_stock_threshold = threshold
+            self.sales_service.low_stock_threshold = threshold
+            self.title(f'{self.settings["store_name"]} — ShopDesk')
+            dialog.destroy()
+            self.show_page("dashboard")
+            messagebox.showinfo("Збережено", "Налаштування магазину оновлено.", parent=self)
+        ctk.CTkButton(dialog, text="Зберегти", height=40, command=save).pack(fill="x", padx=24, pady=22)
 
 if __name__ == "__main__":
     app = ShopDeskApp()

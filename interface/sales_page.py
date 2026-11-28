@@ -1,14 +1,19 @@
 import customtkinter as ctk
-from tkinter import messagebox
+from tkinter import messagebox, filedialog
+from pathlib import Path
+import os
+
+from utils.receipt import build_receipt
 
 
 class SalesPage(ctk.CTkFrame):
     """Історія продажів та перегляд складу чека."""
 
-    def __init__(self, master, service, colors):
+    def __init__(self, master, service, colors, settings=None):
         super().__init__(master, fg_color="transparent")
         self.service = service
         self.colors = colors
+        self.settings = settings or {}
         self.grid_columnconfigure(0, weight=1)
         self.grid_rowconfigure(1, weight=1)
         self.build()
@@ -81,7 +86,48 @@ class SalesPage(ctk.CTkFrame):
                 text=f'{item["product_name"]}  × {item["quantity"]}  —  {item["subtotal"]:.2f} ₴',
                 anchor="w"
             ).pack(fill="x", padx=8, pady=5)
+        if sale.get("discount_percent", 0):
+            ctk.CTkLabel(
+                dialog,
+                text=f'Сума до знижки: {sale.get("gross_total", sale["total"]):.2f} ₴  ·  Знижка: {sale["discount_percent"]:.2f}%',
+                text_color=self.colors["muted"]
+            ).pack(anchor="e", padx=22, pady=(8, 0))
         ctk.CTkLabel(
             dialog, text=f'РАЗОМ: {sale["total"]:.2f} ₴',
             font=ctk.CTkFont(size=18, weight="bold")
-        ).pack(anchor="e", padx=22, pady=16)
+        ).pack(anchor="e", padx=22, pady=(8, 8))
+        actions = ctk.CTkFrame(dialog, fg_color="transparent")
+        actions.pack(fill="x", padx=20, pady=(0, 16))
+        ctk.CTkButton(
+            actions, text="Зберегти чек", command=lambda: self.export_receipt(sale, items, False)
+        ).pack(side="left", expand=True, fill="x", padx=(0, 5))
+        ctk.CTkButton(
+            actions, text="Друк", command=lambda: self.export_receipt(sale, items, True)
+        ).pack(side="left", expand=True, fill="x", padx=(5, 0))
+
+    def export_receipt(self, sale, items, print_after=False):
+        path = filedialog.asksaveasfilename(
+            title="Зберегти чек",
+            defaultextension=".txt",
+            initialfile=f"ShopDesk_receipt_{sale['id']}.txt",
+            filetypes=[("Текстовий чек", "*.txt")]
+        )
+        if not path:
+            return
+        receipt = build_receipt(
+            sale, items,
+            self.settings.get("store_name", "ShopDesk"),
+            self.settings.get("receipt_footer", "Дякуємо за покупку!")
+        )
+        try:
+            Path(path).write_text(receipt, encoding="utf-8")
+            if print_after:
+                if not hasattr(os, "startfile"):
+                    messagebox.showinfo("Чек збережено", "Файл збережено. Автоматичний друк доступний у Windows.")
+                    return
+                os.startfile(path, "print")
+                messagebox.showinfo("Друк", "Чек передано програмі друку за замовчуванням.")
+            else:
+                messagebox.showinfo("Чек збережено", f"Файл збережено:\n{path}")
+        except OSError as error:
+            messagebox.showerror("Помилка чека", str(error))

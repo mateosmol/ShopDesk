@@ -33,9 +33,14 @@ class ProductsPage(ctk.CTkFrame):
         )
         self.low_stock_button.grid(row=0, column=1, padx=(0, 8))
         ctk.CTkButton(
-            toolbar, text="＋ Додати товар", width=145, height=42,
+            toolbar, text="＋ Додати товар", width=135, height=42,
             command=self.open_add_dialog
-        ).grid(row=0, column=2)
+        ).grid(row=0, column=2, padx=(0, 8))
+        ctk.CTkButton(
+            toolbar, text="Імпорт API", width=115, height=42,
+            fg_color="#EAF6F4", hover_color="#D8EEEA",
+            text_color="#187A70", command=self.import_products
+        ).grid(row=0, column=3)
 
         summary = ctk.CTkFrame(
             self, fg_color=self.colors["surface"], corner_radius=12,
@@ -109,10 +114,10 @@ class ProductsPage(ctk.CTkFrame):
             ]
             for col, value in enumerate(values):
                 row.grid_columnconfigure(col, weight=[1, 5, 3, 2, 2][col])
-                color = "#C27A12" if col == 4 and item["quantity"] < 5 else self.colors["text"]
+                color = "#C27A12" if col == 4 and item["quantity"] < self.service.low_stock_threshold else self.colors["text"]
                 ctk.CTkLabel(
                     row, text=value, text_color=color, anchor="w",
-                    font=ctk.CTkFont(size=11, weight="bold" if col == 4 and item["quantity"] < 5 else "normal")
+                    font=ctk.CTkFont(size=11, weight="bold" if col == 4 and item["quantity"] < self.service.low_stock_threshold else "normal")
                 ).grid(row=0, column=col, sticky="ew", padx=9, pady=12)
             actions = ctk.CTkFrame(row, fg_color="transparent")
             actions.grid(row=0, column=5, padx=5)
@@ -126,6 +131,18 @@ class ProductsPage(ctk.CTkFrame):
                 fg_color="#FDECEC", hover_color="#F8DADA", text_color="#C43D3D",
                 command=lambda p=item: self.delete_product(p)
             ).pack(side="left", padx=2)
+
+    def import_products(self):
+        if not messagebox.askyesno("Імпорт товарів",
+                "Завантажити демонстраційний каталог з DummyJSON? Існуючі товари не будуть перезаписані."):
+            return
+        try:
+            imported, skipped = self.service.import_from_api()
+            self.refresh()
+            messagebox.showinfo("Імпорт завершено",
+                f"Додано товарів: {imported}\nПропущено дублікатів: {skipped}")
+        except Exception as error:
+            messagebox.showerror("Помилка імпорту", str(error))
 
     def open_add_dialog(self):
         self.open_form()

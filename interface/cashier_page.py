@@ -54,7 +54,14 @@ class CashierPage(ctk.CTkFrame):
             footer, text="Разом: 0,00 ₴",
             font=ctk.CTkFont(size=20, weight="bold"), text_color=self.colors["text"]
         )
-        self.total_label.pack(anchor="w", padx=12, pady=(12, 8))
+        self.total_label.pack(anchor="w", padx=12, pady=(12, 6))
+        discount_row = ctk.CTkFrame(footer, fg_color="transparent")
+        discount_row.pack(fill="x", padx=12, pady=(0, 8))
+        ctk.CTkLabel(discount_row, text="Знижка (%):").pack(side="left")
+        self.discount_entry = ctk.CTkEntry(discount_row, width=75, height=30)
+        self.discount_entry.insert(0, "0")
+        self.discount_entry.pack(side="left", padx=(8, 0))
+        self.discount_entry.bind("<KeyRelease>", lambda _e: self.refresh_cart())
         buttons = ctk.CTkFrame(footer, fg_color="transparent")
         buttons.pack(fill="x", padx=10, pady=(0, 10))
         ctk.CTkButton(
@@ -136,7 +143,16 @@ class CashierPage(ctk.CTkFrame):
                 controls, text="+", width=27, height=27,
                 command=lambda pid=product_id: self.change_quantity(pid, 1)
             ).pack(side="left", padx=2)
-        self.total_label.configure(text=f"Разом: {total:.2f} ₴")
+        try:
+            discount_percent = float(self.discount_entry.get())
+            if not 0 <= discount_percent <= 100:
+                discount_percent = 0
+        except ValueError:
+            discount_percent = 0
+        total_after_discount = round(total * (1 - discount_percent / 100), 2)
+        self.total_label.configure(
+            text=f"Разом: {total_after_discount:.2f} ₴  ·  Знижка: {discount_percent:g}%"
+        )
 
     def clear_cart(self):
         self.cart.clear()
@@ -146,19 +162,33 @@ class CashierPage(ctk.CTkFrame):
         if not self.cart:
             messagebox.showinfo("Кошик порожній", "Додайте товари перед оплатою.")
             return
+        try:
+            discount_percent = float(self.discount_entry.get())
+        except ValueError:
+            messagebox.showerror("Некоректна знижка", "Введіть число від 0 до 100.")
+            return
+        if not 0 <= discount_percent <= 100:
+            messagebox.showerror("Некоректна знижка", "Знижка має бути від 0 до 100%.")
+            return
         total = sum(
             (self.product_service.get_by_id(pid)["price"] * qty)
             for pid, qty in self.cart.items()
             if self.product_service.get_by_id(pid) is not None
         )
-        if not messagebox.askyesno("Підтвердження покупки", f"Оформити продаж на {total:.2f} ₴?"):
+        final_total = round(total * (1 - discount_percent / 100), 2)
+        if not messagebox.askyesno(
+            "Підтвердження покупки",
+            f"Сума: {total:.2f} ₴\nЗнижка: {discount_percent:g}%\nДо сплати: {final_total:.2f} ₴?"
+        ):
             return
         try:
-            sale_id = self.sales_service.checkout(self.cart.copy())
+            sale_id = self.sales_service.checkout(self.cart.copy(), discount_percent)
             self.cart.clear()
+            self.discount_entry.delete(0, "end")
+            self.discount_entry.insert(0, "0")
             self.refresh_products()
             self.refresh_cart()
-            messagebox.showinfo("Продаж оформлено", f"Чек №{sale_id} успішно створено.")
+            messagebox.showinfo("Продаж оформлено", f"Чек №{sale_id} успішно створено.\nДо сплати: {final_total:.2f} ₴.")
         except Exception as error:
             messagebox.showerror("Не вдалося оформити продаж", str(error))
             self.refresh_products()

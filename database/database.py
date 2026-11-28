@@ -42,9 +42,20 @@ class Database:
                 CREATE TABLE IF NOT EXISTS sales (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     total REAL NOT NULL CHECK(total >= 0),
-                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    gross_total REAL NOT NULL DEFAULT 0,
+                    discount_percent REAL NOT NULL DEFAULT 0
                 )
             """)
+            sale_columns = {
+                row["name"] for row in db.execute("PRAGMA table_info(sales)").fetchall()
+            }
+            if "gross_total" not in sale_columns:
+                db.execute("ALTER TABLE sales ADD COLUMN gross_total REAL NOT NULL DEFAULT 0")
+                db.execute("UPDATE sales SET gross_total = total WHERE gross_total = 0")
+            if "discount_percent" not in sale_columns:
+                db.execute("ALTER TABLE sales ADD COLUMN discount_percent REAL NOT NULL DEFAULT 0")
+
             db.execute("""
                 CREATE TABLE IF NOT EXISTS sale_items (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,

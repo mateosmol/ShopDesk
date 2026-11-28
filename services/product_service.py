@@ -109,6 +109,18 @@ class ProductService:
         response.raise_for_status()
         payload = response.json()
         incoming = payload.get("products", [])
+
+        # DummyJSON повертає ціни в USD, тому переводимо їх у гривні
+        # за актуальним офіційним курсом НБУ.
+        rate_response = requests.get(
+            "https://bank.gov.ua/NBUStatService/v1/statdirectory/exchange?valcode=USD&json",
+            timeout=20
+        )
+        rate_response.raise_for_status()
+        rate_data = rate_response.json()
+        if not rate_data or "rate" not in rate_data[0]:
+            raise ValueError("Не вдалося отримати курс USD від НБУ.")
+        usd_to_uah = float(rate_data[0]["rate"])
         existing_names = {item["name"].casefold() for item in self.get_all()}
         imported = 0
         skipped = 0
@@ -120,7 +132,7 @@ class ProductService:
             product = Product(
                 name=name,
                 category=str(item.get("category") or "Без категорії"),
-                price=float(item.get("price") or 0),
+                price=round(float(item.get("price") or 0) * usd_to_uah, 2),
                 quantity=max(0, int(item.get("stock") or 0)),
                 barcode=""
             )

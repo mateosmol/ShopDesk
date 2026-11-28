@@ -114,10 +114,10 @@ class ProductsPage(ctk.CTkFrame):
             ]
             for col, value in enumerate(values):
                 row.grid_columnconfigure(col, weight=[1, 5, 3, 2, 2][col])
-                color = "#C27A12" if col == 4 and item["quantity"] < 5 else self.colors["text"]
+                color = "#C27A12" if col == 4 and item["quantity"] < self.service.low_stock_threshold else self.colors["text"]
                 ctk.CTkLabel(
                     row, text=value, text_color=color, anchor="w",
-                    font=ctk.CTkFont(size=11, weight="bold" if col == 4 and item["quantity"] < 5 else "normal")
+                    font=ctk.CTkFont(size=11, weight="bold" if col == 4 and item["quantity"] < self.service.low_stock_threshold else "normal")
                 ).grid(row=0, column=col, sticky="ew", padx=9, pady=12)
             actions = ctk.CTkFrame(row, fg_color="transparent")
             actions.grid(row=0, column=5, padx=5)
@@ -143,6 +143,7 @@ class ProductsPage(ctk.CTkFrame):
                 f"Додано товарів: {imported}\nПропущено дублікатів: {skipped}")
         except Exception as error:
             messagebox.showerror("Помилка імпорту", str(error))
+
     def open_add_dialog(self):
         self.open_form()
 

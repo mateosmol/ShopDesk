@@ -2,6 +2,16 @@ import sqlite3
 from pathlib import Path
 
 
+class ClosingConnection(sqlite3.Connection):
+    """Контекстне з'єднання, яке закривається після завершення операції."""
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        try:
+            return super().__exit__(exc_type, exc_value, traceback)
+        finally:
+            self.close()
+
+
 class Database:
     """Керує підключенням та структурою локальної SQLite-бази."""
 
@@ -10,7 +20,7 @@ class Database:
         self.initialize()
 
     def connect(self):
-        connection = sqlite3.connect(self.db_path)
+        connection = sqlite3.connect(self.db_path, factory=ClosingConnection)
         connection.row_factory = sqlite3.Row
         connection.execute("PRAGMA foreign_keys = ON")
         return connection

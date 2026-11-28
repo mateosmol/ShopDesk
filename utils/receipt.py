@@ -1,6 +1,3 @@
-from datetime import datetime
-
-
 def build_receipt(sale, items, store_name="ShopDesk", footer="Дякуємо за покупку!"):
     gross = sale.get("gross_total", sale["total"])
     discount = sale.get("discount_percent", 0)

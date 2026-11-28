@@ -33,9 +33,14 @@ class ProductsPage(ctk.CTkFrame):
         )
         self.low_stock_button.grid(row=0, column=1, padx=(0, 8))
         ctk.CTkButton(
-            toolbar, text="＋ Додати товар", width=145, height=42,
+            toolbar, text="＋ Додати товар", width=135, height=42,
             command=self.open_add_dialog
-        ).grid(row=0, column=2)
+        ).grid(row=0, column=2, padx=(0, 8))
+        ctk.CTkButton(
+            toolbar, text="Імпорт API", width=115, height=42,
+            fg_color="#EAF6F4", hover_color="#D8EEEA",
+            text_color="#187A70", command=self.import_products
+        ).grid(row=0, column=3)
 
         summary = ctk.CTkFrame(
             self, fg_color=self.colors["surface"], corner_radius=12,
@@ -127,6 +132,17 @@ class ProductsPage(ctk.CTkFrame):
                 command=lambda p=item: self.delete_product(p)
             ).pack(side="left", padx=2)
 
+    def import_products(self):
+        if not messagebox.askyesno("Імпорт товарів",
+                "Завантажити демонстраційний каталог з DummyJSON? Існуючі товари не будуть перезаписані."):
+            return
+        try:
+            imported, skipped = self.service.import_from_api()
+            self.refresh()
+            messagebox.showinfo("Імпорт завершено",
+                f"Додано товарів: {imported}\nПропущено дублікатів: {skipped}")
+        except Exception as error:
+            messagebox.showerror("Помилка імпорту", str(error))
     def open_add_dialog(self):
         self.open_form()
 

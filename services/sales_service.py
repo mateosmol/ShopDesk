@@ -4,13 +4,21 @@ from datetime import date, timedelta
 class SalesService:
     """Оформлення продажів, історія чеків та статистика."""
 
-    def __init__(self, database):
+    def __init__(self, database, low_stock_threshold=5):
         self.database = database
+        self.low_stock_threshold = low_stock_threshold
 
-    def checkout(self, cart):
+    def checkout(self, cart, discount_percent=0):
         """cart: словник {product_id: quantity}. Операція виконується атомарно."""
         if not cart:
             raise ValueError("Кошик порожній.")
+
+        try:
+            discount_percent = float(discount_percent)
+        except (TypeError, ValueError) as error:
+            raise ValueError("Знижка має бути числом від 0 до 100%.") from error
+        if not 0 <= discount_percent <= 100:
+            raise ValueError("Знижка має бути від 0 до 100%.")
 
         normalized = {}
         for product_id, quantity in cart.items():
@@ -36,8 +44,13 @@ class SalesService:
                 total += subtotal
                 items.append((product, quantity, subtotal))
 
-            total = round(total, 2)
-            cursor = db.execute("INSERT INTO sales (total) VALUES (?)", (total,))
+            gross_total = round(total, 2)
+            discount_amount = round(gross_total * discount_percent / 100, 2)
+            total = round(gross_total - discount_amount, 2)
+            cursor = db.execute(
+                "INSERT INTO sales (total, gross_total, discount_percent) VALUES (?, ?, ?)",
+                (total, gross_total, discount_percent)
+            )
             sale_id = cursor.lastrowid
 
             for product, quantity, subtotal in items:
@@ -97,7 +110,7 @@ class SalesService:
             """).fetchone()
             count_products = db.execute("SELECT COUNT(*) FROM products").fetchone()[0]
             low_stock = db.execute(
-                "SELECT COUNT(*) FROM products WHERE quantity < 5"
+                "SELECT COUNT(*) FROM products WHERE quantity < ?", (self.low_stock_threshold,)
             ).fetchone()[0]
             recent = db.execute("""
                 SELECT id, total, created_at FROM sales ORDER BY id DESC LIMIT 5

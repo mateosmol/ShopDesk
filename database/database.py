@@ -1,8 +1,10 @@
 import sqlite3
 from pathlib import Path
 
+
 class Database:
-    """Створення з'єднання та початкової структури SQLite."""
+    """Керує підключенням та структурою локальної SQLite-бази."""
+
     def __init__(self, db_path=None):
         self.db_path = str(db_path or Path(__file__).resolve().parent / "shopdesk.db")
         self.initialize()
@@ -14,13 +16,35 @@ class Database:
         return connection
 
     def initialize(self):
-        with self.connect() as connection:
-            connection.execute("""CREATE TABLE IF NOT EXISTS products (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                name TEXT NOT NULL,
-                category TEXT NOT NULL DEFAULT 'Без категорії',
-                price REAL NOT NULL CHECK(price >= 0),
-                quantity INTEGER NOT NULL DEFAULT 0 CHECK(quantity >= 0),
-                barcode TEXT UNIQUE,
-                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-            )""")
+        with self.connect() as db:
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS products (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    name TEXT NOT NULL,
+                    category TEXT NOT NULL DEFAULT 'Без категорії',
+                    price REAL NOT NULL CHECK(price >= 0),
+                    quantity INTEGER NOT NULL DEFAULT 0 CHECK(quantity >= 0),
+                    barcode TEXT UNIQUE,
+                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                )
+            """)
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS sales (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    total REAL NOT NULL CHECK(total >= 0),
+                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                )
+            """)
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS sale_items (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    sale_id INTEGER NOT NULL REFERENCES sales(id) ON DELETE CASCADE,
+                    product_id INTEGER REFERENCES products(id) ON DELETE SET NULL,
+                    product_name TEXT NOT NULL,
+                    price REAL NOT NULL,
+                    quantity INTEGER NOT NULL CHECK(quantity > 0),
+                    subtotal REAL NOT NULL
+                )
+            """)
+            db.execute("CREATE INDEX IF NOT EXISTS idx_sales_created_at ON sales(created_at)")
+            db.execute("CREATE INDEX IF NOT EXISTS idx_sale_items_sale_id ON sale_items(sale_id)")

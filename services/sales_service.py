@@ -45,7 +45,6 @@ class SalesService:
                 items.append((product, quantity, subtotal))
 
             gross_total = round(total, 2)
-            discount_amount = round(gross_total * discount_percent / 100, 2)
             total = round(gross_total - discount_amount, 2)
             cursor = db.execute(
                 "INSERT INTO sales (total, gross_total, discount_percent) VALUES (?, ?, ?)",

@@ -19,7 +19,14 @@ class ProductsPage(ctk.CTkFrame):
         self.search_entry = ctk.CTkEntry(toolbar, placeholder_text="Пошук за назвою, категорією або штрихкодом...", height=42)
         self.search_entry.grid(row=0, column=0, sticky="ew", padx=(0, 10))
         self.search_entry.bind("<KeyRelease>", lambda _e: self.refresh())
-        ctk.CTkButton(toolbar, text="＋  Додати товар", width=150, height=42, command=self.open_add_dialog).grid(row=0, column=1)
+        self.low_stock_button = ctk.CTkButton(
+            toolbar, text="⚠  Мало на складі", width=150, height=42,
+            fg_color="#FFF2D9", hover_color="#FBE5B8", text_color="#9A6500",
+            command=self.toggle_low_stock
+        )
+        self.low_stock_button.grid(row=0, column=1, padx=(0, 8))
+        ctk.CTkButton(toolbar, text="＋  Додати товар", width=150, height=42,
+                      command=self.open_add_dialog).grid(row=0, column=2)
 
         summary = ctk.CTkFrame(self, fg_color=self.colors["surface"], corner_radius=12,
                                border_width=1, border_color=self.colors["border"])
@@ -44,8 +51,23 @@ class ProductsPage(ctk.CTkFrame):
     def refresh(self):
         for widget in self.rows_frame.winfo_children():
             widget.destroy()
-        products = self.service.get_all(self.search_entry.get())
-        self.summary_label.configure(text=f"Знайдено товарів: {len(products)}")
+        products = (
+            self.service.get_low_stock_products()
+            if self.low_stock_only
+            else self.service.get_all(self.search_entry.get())
+        )
+        # Пошук також застосовується, коли ввімкнений фільтр низького залишку.
+        query = self.search_entry.get().strip().casefold()
+        if self.low_stock_only and query:
+            products = [item for item in products if any(
+                query in str(item[field] or "").casefold()
+                for field in ("name", "category", "barcode")
+            )]
+        low_count = self.service.get_low_stock_count()
+        mode = " · Показано товари з залишком менше 5" if self.low_stock_only else ""
+        self.summary_label.configure(
+            text=f"Знайдено товарів: {len(products)} · Низький залишок: {low_count}{mode}"
+        )
         if not products:
             ctk.CTkLabel(self.rows_frame, text="Товарів поки немає. Додайте перший товар.",
                          text_color=self.colors["muted"]).grid(row=0, column=0, pady=35)
@@ -55,13 +77,32 @@ class ProductsPage(ctk.CTkFrame):
             row.grid(row=index, column=0, sticky="ew", pady=3)
             for col, value in enumerate([str(item["id"]), item["name"], item["category"], f'{item["price"]:.2f} ₴', str(item["quantity"])]):
                 row.grid_columnconfigure(col, weight=[1, 5, 3, 2, 2][col])
-                ctk.CTkLabel(row, text=value, text_color=self.colors["text"], anchor="w", font=ctk.CTkFont(size=11)).grid(row=0, column=col, sticky="ew", padx=9, pady=12)
+                value_color = (
+                    "#C27A12" if col == 4 and item["quantity"] < 5
+                    else self.colors["text"]
+                )
+                ctk.CTkLabel(row, text=value, text_color=value_color, anchor="w",
+                             font=ctk.CTkFont(size=11, weight="bold" if col == 4 and item["quantity"] < 5 else "normal")).grid(
+                    row=0, column=col, sticky="ew", padx=9, pady=12
+                )
             actions = ctk.CTkFrame(row, fg_color="transparent")
             actions.grid(row=0, column=5, padx=5)
             ctk.CTkButton(actions, text="Змінити", width=62, height=28, fg_color="#EAF0FC", hover_color="#DCE7FA",
                           text_color=self.colors["accent"], command=lambda p=item: self.open_form(p)).pack(side="left", padx=2)
             ctk.CTkButton(actions, text="✕", width=28, height=28, fg_color="#FDECEC", hover_color="#F8DADA",
                           text_color="#C43D3D", command=lambda p=item: self.delete_product(p)).pack(side="left", padx=2)
+
+    def toggle_low_stock(self):
+        self.low_stock_only = not self.low_stock_only
+        if self.low_stock_only:
+            self.low_stock_button.configure(
+                fg_color="#F6D99F", text="✓  Фільтр увімкнено"
+            )
+        else:
+            self.low_stock_button.configure(
+                fg_color="#FFF2D9", text="⚠  Мало на складі"
+            )
+        self.refresh()
 
     def open_add_dialog(self):
         self.open_form()

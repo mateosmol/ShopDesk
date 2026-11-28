@@ -1,6 +1,10 @@
 import customtkinter as ctk
 from tkinter import messagebox
 
+from database.database import Database
+from services.product_service import ProductService
+from interface.products_page import ProductsPage
+
 
 # ---------------------------------------------------------
 # ShopDesk — головний файл програми
@@ -50,6 +54,9 @@ class ShopDeskApp(ctk.CTk):
         self.geometry("1280x800")
         self.minsize(980, 650)
         self.configure(fg_color=self.COLORS["background"])
+
+        self.database = Database()
+        self.product_service = ProductService(self.database)
 
         self.current_page = "dashboard"
         self.nav_buttons = {}
@@ -233,6 +240,8 @@ class ShopDeskApp(ctk.CTk):
 
         if page_key == "dashboard":
             self.build_dashboard()
+        elif page_key == "products":
+            self.build_products()
         else:
             self.build_placeholder(page_key)
 
@@ -304,10 +313,13 @@ class ShopDeskApp(ctk.CTk):
             font=ctk.CTkFont(size=12)
         ).pack(anchor="w", pady=(5, 0))
 
+        product_count = self.product_service.get_count()
+        low_stock_count = self.product_service.get_low_stock_count()
+
         cards = [
-            ("Дохід сьогодні", "0,00 ₴", "Сума завершених продажів", "₴"),
-            ("Продажі сьогодні", "0", "Кількість оформлених чеків", "↗"),
-            ("Товарів у каталозі", "0", "Усі доступні позиції", "▤"),
+            ("Дохід сьогодні", "—", "З'явиться після запуску каси", "₴"),
+            ("Товарів у каталозі", str(product_count), "Усі позиції в базі даних", "▤"),
+            ("Мало на складі", str(low_stock_count), "Залишок менше 5 одиниць", "⚠"),
         ]
 
         for column, data in enumerate(cards):
@@ -336,7 +348,7 @@ class ShopDeskApp(ctk.CTk):
 
         ctk.CTkLabel(
             activity,
-            text="Поки що операцій немає.\nОформлені покупки відображатимуться тут.",
+            text=f"У каталозі зараз {product_count} товарів.\\nТоварів із низьким залишком: {low_stock_count}.",
             text_color=self.COLORS["muted"],
             font=ctk.CTkFont(size=12),
             justify="left"
@@ -378,6 +390,11 @@ class ShopDeskApp(ctk.CTk):
             text_color=self.COLORS["accent"],
             command=lambda: self.show_page("products")
         ).pack(fill="x", padx=19, pady=5)
+
+    def build_products(self):
+        """Відображає повноцінний каталог товарів."""
+        products_page = ProductsPage(self.page_container, self.product_service, self.COLORS)
+        products_page.grid(row=0, column=0, sticky="nsew")
 
     def build_placeholder(self, page_key):
         """Тимчасова сторінка для розділів, які реалізуємо пізніше."""

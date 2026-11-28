@@ -76,3 +76,27 @@ class ProductService:
     def get_inventory_value(self):
         with self.database.connect() as db:
             return db.execute("SELECT COALESCE(SUM(price * quantity), 0) FROM products").fetchone()[0]
+
+
+    def get_low_stock_products(self, threshold=5):
+        """Повертає товари, залишок яких менший за заданий поріг."""
+        if not isinstance(threshold, int) or threshold < 0:
+            raise ValueError("Поріг залишку має бути невід'ємним цілим числом.")
+        with self.database.connect() as db:
+            rows = db.execute(
+                """SELECT * FROM products
+                   WHERE quantity < ?
+                   ORDER BY quantity ASC, name COLLATE NOCASE""",
+                (threshold,)
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def get_low_stock_count(self, threshold=5):
+        """Повертає кількість товарів із низьким залишком."""
+        if not isinstance(threshold, int) or threshold < 0:
+            raise ValueError("Поріг залишку має бути невід'ємним цілим числом.")
+        with self.database.connect() as db:
+            return db.execute(
+                "SELECT COUNT(*) FROM products WHERE quantity < ?",
+                (threshold,)
+            ).fetchone()[0]
